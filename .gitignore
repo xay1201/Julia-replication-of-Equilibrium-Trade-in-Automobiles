@@ -1,0 +1,14 @@
+# ignore data file
+*.csv
+*.mat
+*.dta
+*.xlsx
+*.jld2
+
+# ignore graph and log file
+*.png
+*.pdf
+*.log
+
+# ignore..
+.DS_Store
