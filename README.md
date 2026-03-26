@@ -10,8 +10,6 @@ The original paper develops a structural market equilibrium model featuring hete
 
 This repository follows the data flow and research steps of the paper, divided into three core functional modules:
 
-Plaintext
-
 ```
 .
 ├── 01_calibrate/                  # Module 1: Model Calibration and Maximum Likelihood Estimation (MLE)
