@@ -1,72 +1,91 @@
 # Equilibrium Trade in Automobiles - Julia Replication
 
-This repository contains a full replication of the structural estimation model from the classic paper *"Equilibrium Trade in Automobiles"* using the Julia programming language. By leveraging Julia's powerful features, this project completely refactors the original MATLAB implementation, significantly improving code readability, computational efficiency, and the numerical stability of the structural estimation.
+## 📖 Introduction
 
-## ✨ Key Features & Improvements
+This repository contains a complete Julia replication of the classic paper **["Equilibrium Trade in Automobiles"](https://doi.org/10.1086/720463)** published in the *Journal of Political Economy* (2022).
 
-* **High-Performance Computation**: Eliminates slow traditional loops by utilizing highly optimized vector/matrix operations and memory-safe `@inbounds` indexing to compute state transition probabilities, conditional choice probabilities (CCPs), and excess demand matrices.
-* **Modern Automatic Differentiation & Optimization**:
-  * Employs `ForwardDiff.jl` for fast, exact analytical calculations of the Jacobian, Score vectors, and the BHHH Hessian matrix.
-  * Uses `NonlinearSolve.jl` and `NLsolve.jl` to robustly solve for endogenous market clearing prices.
-  * Integrates a robust multi-stage Maximum Likelihood Estimation (MLE) pipeline via `Optim.jl`, allowing smooth sequential transitions between algorithms like BHHH, BFGS (with BackTracking line search), and Nelder-Mead.
-* **Flexible Parameter Management**: Utilizes `ComponentArrays.jl` to manage the massive array of structural model parameters. This allows parameters to be fed into optimizers as flat 1D arrays while still being elegantly accessed via dot syntax (e.g., `mp.u_age`) inside the core economic model.
-* **Publication-Quality Diagnostics**: Features a fully automated data-vs-model visualization pipeline built on `CairoMakie.jl` and `AlgebraOfGraphics.jl`. It perfectly reproduces key micro and macro predictive fits, including market shares, keep probabilities, scrap probabilities, and purchase matrices.
+The original paper develops a structural market equilibrium model featuring heterogeneous consumers, dynamic car trading, scrapping decisions, and endogenous used car prices. This project completely reconstructs the authors' original MATLAB-based underlying logic and architecture into **Julia**. The goal is to leverage Julia's native advantages in scientific computing, automatic differentiation, and concurrent programming to achieve significant acceleration in model solving and counterfactual simulations.
 
 ## 📂 Repository Structure
 
-    ├── estim/                          # Structural parameter MLE module
-    │   ├── 01_run_estim.jl             # Main entry for MLE (Data I/O -> Solve Eq -> Save Results)
-    │   ├── DataProcess.jl              # Micro-data cleaning and state/decision space construction
-    │   ├── FillModParams.jl            # Parameter struct initialization and index dictionaries
-    │   ├── Bellman.jl                  # Core DP: Value function iteration and transition matrices
-    │   ├── Utility.jl                  # Current utility computation
-    │   ├── Price.jl                    # Buy/sell price transformations with transaction costs
-    │   ├── LogitModel.jl               # CCP and market share calculations
-    │   ├── MarketClear.jl              # Computes excess demand and solves for equilibrium prices
-    │   ├── Derivative.jl               # Partial & total derivatives for Jacobians and Hessians
-    │   ├── MLE.jl                      # Likelihood function, Score/Hessian, and optimization control
-    │   └── Tools.jl                    # Utilities (e.g., Logsum)
-    │
-    ├── graph/                          # Diagnostic plotting module
-    │   ├── run_graph.jl                # Main entry for generating plots
-    │   ├── GraphData.jl                # Aggregates fit matrices (Model vs. Data)
-    │   └── Plot.jl                     # Plotting functions using AlgebraOfGraphics
-    │
-    └── .gitignore                      # Excludes raw data files and temporary logs
+This repository follows the data flow and research steps of the paper, divided into three core functional modules:
 
-## 📊 Data Disclaimer
+Plaintext
 
-⚠️ **Please note:** Due to strict privacy agreements and copyright restrictions regarding the underlying micro-survey data, this repository **DOES NOT** include the raw datasets (e.g., `counts_*.xlsx`, `car_attributes.xlsx`, `demo.xlsx`, etc.).
+```
+.
+├── 01_calibrate/                  # Module 1: Model Calibration and Maximum Likelihood Estimation (MLE)
+│   ├── 01_run_calib.jl            # Main execution script for model calibration and parameter estimation
+│   ├── Bellman.jl                 # Bellman equation and Expected Value (EV) iteration solver
+│   ├── DataProcess.jl             # Raw data cleaning and state/decision space index construction
+│   ├── Derivative.jl              # Analytical derivative calculation for the market excess demand Jacobian
+│   ├── FillModParams.jl           # Initialization of model parameters and indices
+│   ├── LogitModel.jl              # Conditional Choice Probability (CCP) and state distribution calculation
+│   ├── MarketClear.jl             # Market clearing and endogenous price solver based on Trust-Region algorithm
+│   ├── MLE.jl                     # Core optimizer for multi-stage MLE (BHHH, etc.)
+│   ├── ModelParameters.jl         # Definition of core model data structures (Structs)
+│   ├── Price.jl                   # Calculation of actual buying/selling prices incorporating transaction costs
+│   ├── Tools.jl                   # General mathematical utility library (e.g., smoothed maximum logsum)
+│   └── Utility.jl                 # Definition of holding and driving utility functions for heterogeneous consumers
+│
+├── 02_estimate/                   # Module 2: Counterfactual Analysis and Policy Evaluation
+│   ├── 01_run_estim.jl            # Main execution script for policy simulation and welfare evaluation
+│   ├── FuelTaxNeur.jl             # Finding the optimal fuel tax rate to achieve revenue neutrality
+│   ├── UpdateParams.jl            # Policy shock generator (dynamic updates to acquisition tax, fuel tax, and expected prices)
+│   └── Welfare.jl                 # Macro welfare indicator calculation (consumer surplus, government revenue, CO2 externalities, etc.)
+│
+└── 03_plot/                       # Module 3: Result Visualization and Academic Chart Generation
+    ├── 01_run_plot.jl             # Main execution script to automatically generate and save all replication charts
+    ├── GraphData.jl               # Data preprocessing and multi-dimensional plot matrix (e.g., Laffer curve grid) construction
+    └── Plot.jl                    # High-quality vector chart drawing logic based on CairoMakie.jl
+```
 
-* **How to obtain the data**: You must request the data directly from the original authors or the designated data providers.
-* **How to use**: Once you have the Excel files, place them in a local directory (e.g., `data/`) and update the `data_root` path variable inside `estim/01_run_estim.jl`. The script will automatically parse them.
+## ✨ Key Features
 
-## 🚀 How to Run
+- **Modern Architecture Design**: Through rigorous `Struct` encapsulation (`ModelParameter`, `ModelIndex`) and highly decoupled modular design, redundant code is drastically reduced, significantly improving engineering maintainability.
+- **Seamless Automatic Differentiation (AD)**: Deeply integrates `ForwardDiff.jl` at the lowest level to compute highly complex Jacobian matrices, replacing traditional numerical finite-difference methods. This dramatically improves gradient precision and the stability of the general equilibrium solver.
+- **Multi-threading Acceleration**: In compute-intensive tasks like counterfactual simulations and 3D Laffer curve grid scanning, `Threads.@threads` is utilized for parallel computing, exponentially reducing the time required for policy analysis.
+- **High-Quality Academic Visualization**: Fully adopts `CairoMakie.jl` and `AlgebraOfGraphics.jl` to build high-quality vector charts, accurately replicating Figure 8 (policy contour plot) and various goodness-of-fit charts from the original paper.
 
-### 1. Environment Setup
-Please ensure that you have Julia installed (v1.9+ is recommended). Before running the scripts, install the necessary dependencies:
+## 🛠️ Dependencies
 
-    using Pkg
-    Pkg.add(["DataFrames", "DataFramesMeta", "XLSX", "CSV", "JLD2"])
-    Pkg.add(["LinearAlgebra", "SparseArrays", "ComponentArrays"])
-    Pkg.add(["NLsolve", "NonlinearSolve", "Optim", "LineSearches", "SciMLBase", "ForwardDiff"])
-    Pkg.add(["QuantEcon", "CairoMakie", "AlgebraOfGraphics"])
+**Julia 1.9** or higher is recommended. Before running the code, please enter your project environment in the Julia REPL and install the following core dependencies:
 
-### 2. Run Structural Estimation
-Modify the `CODE_DIR` and `data_root` path variables in `estim/01_run_estim.jl` to match your local setup, then run:
+Julia
 
-    include("estim/01_run_estim.jl")
+```
+using Pkg
+Pkg.add([
+    "DataFrames", "DataFramesMeta", "CSV", "XLSX", "JLD2",
+    "LinearAlgebra", "SparseArrays", "ComponentArrays",
+    "Optim", "NLsolve", "NonlinearSolve", "Roots", "QuantEcon", "LineSearches",
+    "ForwardDiff", "SciMLBase",
+    "CairoMakie", "AlgebraOfGraphics", "Contour"
+])
+```
 
-*Note: Depending on your hardware, this process may take a while due to the heavy nesting of Bellman iterations, auto-differentiation, and market clearing loops. The estimated struct and matrices will be automatically saved as a `.jld2` file.*
+## 🚀 Usage
 
-### 3. Generate Diagnostic Plots
-Once the MLE has converged and the results are saved, update the paths in `graph/run_graph.jl` and run:
+Please execute the scripts strictly in the following order to ensure correct data flow:
 
-    include("graph/run_graph.jl")
+1. **Step 1: Data Processing and Structural Estimation**
 
-High-resolution plots comparing model predictions against actual data (e.g., aggregated market shares, age-specific purchase rates, keep rates, and scrappage rates) will be generated and saved in the output directory.
+   Run `01_calibrate/01_run_calib.jl`. This script loads and cleans the raw data, builds initial parameters, and executes multi-stage Maximum Likelihood Estimation (MLE) to solve for the optimal structural parameters of the model.
 
-## 📝 Acknowledgements & Citations
+2. **Step 2: Policy Simulation and Counterfactual Analysis**
 
-* This is an independent academic replication codebase. If you use this code in your own research, please ensure you properly cite the original paper that established this structural model.
-* A huge thanks to the Julia open-source ecosystem (especially Makie, Optim, and SciML), which makes solving complex Industrial Organization (IO) and dynamic discrete choice models incredibly elegant and fast.
+   Run `02_estimate/01_run_estim.jl`. Based on the estimated parameters, this script calculates the new general equilibrium and total social welfare under the baseline scenario and various tax policies (e.g., changing the car acquisition tax and fuel tax).
+
+   *⚠️ Performance Note: This step involves massive grid scanning computations. Please ensure multi-core support is enabled when launching Julia (e.g., by using `julia --threads auto` in the terminal).*
+
+3. **Step 3: Chart Generation**
+
+   Run `03_plot/01_run_plot.jl`. The script will read the `.jld2` result files generated in the previous two steps, automatically generate all the core charts from the paper, and save them to the designated output directory.
+
+## 📚 References
+
+- Gillingham, K., Iskhakov, F., Munk-Nielsen, A., Rust, J., & Schjerning, B. (2022). Equilibrium Trade in Automobiles. *Journal of Political Economy*, 130(10), 2534-2593.
+
+## 🙏 Acknowledgments
+
+Sincere thanks to the original authors for open-sourcing their detailed data documentation and original MATLAB code. The model logic verification and result alignment in this Julia project are based entirely on their original research architecture.
